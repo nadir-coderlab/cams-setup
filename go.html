@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الكاميرات">
+<meta name="theme-color" content="#0b1114">
+<title>الكاميرات</title>
+<style>
+  :root { --bg:#0b1114; --fg:#e8eef0; --dim:#8a9aa0; --accent:#3fb6a8; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg); font:17px/1.6 -apple-system, system-ui, sans-serif;
+         display:flex; flex-direction:column; justify-content:center; padding:24px 16px; }
+  main { max-width:420px; margin:0 auto; width:100%; }
+  h1 { font-size:24px; margin:0 0 8px; }
+  p { color:var(--dim); margin:8px 0; }
+  a.btn { display:block; text-align:center; background:var(--accent); color:#04201c; text-decoration:none; font-weight:700;
+          padding:14px; border-radius:12px; margin:14px 0 8px; }
+  a.alt { background:transparent; color:var(--fg); border:1px solid #2a3a40; font-weight:500; }
+  .hint { font-size:15px; border-top:1px solid #1d2a2f; margin-top:18px; padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>الكاميرات</h1>
+  <p id="msg">يدوّر على البوكس…</p>
+  <div id="btns"></div>
+  <p class="hint" id="hint" hidden>عشان تصير مثل التطبيق: مشاركة ← «إضافة إلى الشاشة الرئيسية» وأنت على هذي الصفحة. الأيقونة تلحق البوكس حتى لو تغيّر عنوانه.</p>
+</main>
+<script>
+(async () => {
+  // الرابط: go.html#<موضوع ntfy>.<رمز الصفحة> — الجزء بعد # ما يوصل لأي سيرفر.
+  const msg = document.getElementById('msg'), btns = document.getElementById('btns');
+  const [topic, key] = location.hash.slice(1).split('.');
+  if (!topic || !key) { msg.textContent = 'الرابط ناقص. اكتب لبوت الكاميرات /web وافتح الرابط الثابت.'; return; }
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  let info = null;
+  try {
+    const r = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}-ip/json?poll=1&since=24h`, { cache: 'no-store' });
+    const lines = (await r.text()).trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
+    if (lines.length) { info = JSON.parse(lines[lines.length - 1].message); store.set('last', JSON.stringify(info)); }
+  } catch {}
+  if (!info) { try { info = JSON.parse(store.get('last')); } catch {} }
+  if (!info || (!info.lan && !info.ts)) { msg.textContent = 'ما وصلني عنوان البوكس. تأكد إنه شغّال وعلى النت، وجرّب بعد دقيقة.'; return; }
+  const url = h => `http://${h}/?k=${encodeURIComponent(key)}`;
+  if (info.lan) btns.insertAdjacentHTML('beforeend', `<a class="btn" href="${url(info.lan)}">افتح الكاميرات</a>`);
+  if (info.ts) btns.insertAdjacentHTML('beforeend', `<a class="btn alt" href="${url(info.ts)}">من برا البيت (Tailscale)</a>`);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (standalone || store.get('seen')) {
+    msg.textContent = 'يفتح…';
+    location.replace(url(info.lan || info.ts));
+  } else {
+    store.set('seen', '1');
+    msg.textContent = 'لقيت البوكس.';
+    document.getElementById('hint').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>
